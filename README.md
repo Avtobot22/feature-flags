@@ -2,7 +2,7 @@
 
 Feature Flags SDK - клиентская библиотека для управления доступностью функций в приложениях на Kotlin и Android через конфигурацию. Она загружает флаги, проверяет ответ и предоставляет коду приложения типизированные значения. Например, новый экран можно включить для части пользователей, а затем расширить аудиторию без новой сборки приложения.
 
-Ядро работает на JVM без зависимости от Android. Для HTTP-загрузки, Android assets и дискового кэша есть отдельные адаптеры. Опубликованных артефактов пока нет: библиотека [подключается из исходников](docs/getting-started.md).
+Ядро работает на JVM без зависимости от Android. Для HTTP-загрузки, Android assets и дискового кэша есть отдельные адаптеры.
 
 ## Что такое фича-флаги
 
@@ -51,6 +51,40 @@ Feature Flags SDK - клиентская библиотека для управ�
 | `feature-flags-retrofit` | Сетевой источник через Retrofit-запрос приложения |
 | `feature-flags-android` | Чтение assets и хранение кэша через `AtomicFile`, Android API 21+ |
 
+## Подключение через GitHub Packages
+
+После выпуска релиза добавь Maven-репозиторий в `dependencyResolutionManagement.repositories` файла `settings.gradle.kts`. Для зависимостей SDK также нужны Maven Central и, в Android-проекте, Google Maven.
+
+```kotlin
+maven {
+    name = "githubPackages"
+    url = uri("https://maven.pkg.github.com/avtobot22/feature-flags")
+    content { includeGroup("io.github.avtobot22.featureflags") }
+    credentials(org.gradle.api.credentials.PasswordCredentials::class.java)
+    authentication {
+        create<org.gradle.authentication.http.BasicAuthentication>("basic")
+    }
+}
+```
+
+Для скачивания нужен логин GitHub и personal access token (classic) с правом `read:packages`. У аккаунта должен быть доступ к репозиторию. Укажи `githubPackagesUsername` и `githubPackagesPassword` в пользовательском `~/.gradle/gradle.properties` или передай через переменные `ORG_GRADLE_PROJECT_githubPackagesUsername` и `ORG_GRADLE_PROJECT_githubPackagesPassword`. В GitHub Actions можно использовать `GITHUB_TOKEN`, если у репозитория потребителя есть доступ к пакетам и workflow имеет право `packages: read`. [Документация GitHub Packages](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-gradle-registry)
+
+В `build.gradle.kts` приложения выбери нужные модули и подставь версию тега без `v`. Здесь `0.1.0` приведена как пример.
+
+```kotlin
+val featureFlagsVersion = "0.1.0"
+
+dependencies {
+    implementation("io.github.avtobot22.featureflags:feature-flags-json:$featureFlagsVersion")
+    // Для HTTP через Retrofit
+    // implementation("io.github.avtobot22.featureflags:feature-flags-retrofit:$featureFlagsVersion")
+    // Для Android assets и дискового кэша
+    // implementation("io.github.avtobot22.featureflags:feature-flags-android:$featureFlagsVersion")
+}
+```
+
+Каждый адаптер подключает `feature-flags-core` транзитивно. Для собственного codec можно подключить только `feature-flags-core`. До первого релиза доступна [локальная сборка](#локальная-разработка).
+
 ## Первый пример
 
 После [подключения `core` и `json`](docs/getting-started.md) этот JVM-пример можно запустить с `main()`. Для наглядности источник возвращает JSON из строки; в приложении его можно заменить [Retrofit-источником](docs/android-integration.md).
@@ -85,9 +119,11 @@ fun main() = runBlocking {
 
 `runBlocking` в этом примере предназначен для JVM. На Android запускай обновление из coroutine scope приложения или другого владельца жизненного цикла: [пример интеграции](docs/android-integration.md).
 
-## Сборка и проверки
+## Локальная разработка
 
 Нужны JDK 21, Android SDK Platform 36 и Build Tools 36.0.0. Путь к Android SDK задаётся через `ANDROID_HOME` или `sdk.dir` в локальном `local.properties`. Версии зависимостей закреплены в [version catalog](gradle/libs.versions.toml).
+
+Для проверки собранных артефактов выполни `./gradlew publishToMavenLocal`. В приложении добавь `mavenLocal { content { includeGroup("io.github.avtobot22.featureflags") } }` в `dependencyResolutionManagement.repositories` и используй те же координаты с версией `0.0.0-SNAPSHOT`. Для работы с исходниками добавь `includeBuild("../feature-flags")` в настройки приложения. Gradle подставит локальные модули по их Maven-координатам. [Пример Composite Build](docs/getting-started.md#подключение-из-исходников)
 
 ```sh
 ./gradlew qualityCheck :buildSrc:validatePlugins
@@ -104,3 +140,14 @@ actionlint
 ```
 
 CI выполняет эти проверки, включая instrumented tests на эмуляторе. Изменения принимаются через PR в `main`, с объединением через squash. Сообщения коммитов и заголовок PR - на английском в формате Conventional Commits, например `docs(sdk): add usage guides`.
+
+## Выпуск релиза
+
+Выбери следующую версию по SemVer и поставь тег `vX.Y.Z` на проверенный коммит в `main`. В командах ниже используется версия `0.1.0`. [Правила SemVer](https://semver.org/)
+
+```sh
+git tag -a v0.1.0 <commit> -m "Release v0.1.0"
+git push origin refs/tags/v0.1.0
+```
+
+После отправки тега workflow `Publish SDK` запустит `qualityCheck` и `:buildSrc:validatePlugins`, затем опубликует четыре модуля под общей версией. Публикация использует штатный `GITHUB_TOKEN` с правом `packages: write`. Для каждого модуля GitHub Packages получит бинарный JAR или release AAR, JAR с исходниками, POM и Gradle Module Metadata. После завершения workflow проверь версию всех четырёх пакетов на GitHub.

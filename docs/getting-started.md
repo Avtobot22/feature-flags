@@ -2,9 +2,11 @@
 
 SDK хранит активный набор флагов в памяти. Приложение объявляет типизированные определения, загружает JSON через `FeatureFlagsSystem.manager` и передаёт потребителям `FeatureFlagsReader`. Чтение синхронное; подписки на изменения доступны через Flow.
 
+Настройка Maven-репозитория, авторизации и зависимостей описана в [README](../README.md#подключение-через-github-packages).
+
 ## Подключение из исходников
 
-Опубликованных Maven-артефактов пока нет. Для подключения клонируй SDK рядом с приложением и добавь composite build в `settings.gradle.kts` приложения:
+Для локальной разработки клонируй SDK рядом с приложением и добавь Composite Build в `settings.gradle.kts` приложения.
 
 ```kotlin
 pluginManagement {
@@ -22,27 +24,20 @@ dependencyResolutionManagement {
     }
 }
 
-includeBuild("../feature-flags") {
-    dependencySubstitution {
-        substitute(module("local.featureflags:core")).using(project(":feature-flags-core"))
-        substitute(module("local.featureflags:json")).using(project(":feature-flags-json"))
-        substitute(module("local.featureflags:retrofit")).using(project(":feature-flags-retrofit"))
-        substitute(module("local.featureflags:android")).using(project(":feature-flags-android"))
-    }
-}
+includeBuild("../feature-flags")
 ```
 
-В существующем проекте объедини настройки репозиториев с уже объявленными блоками. `local.featureflags:*` здесь - локальные алиасы для substitution, а не координаты опубликованных библиотек. Путь `../feature-flags` должен вести к клону SDK. Composite build сохраняет его собственные `buildSrc` и version catalog. Механизм подключения описан в [документации Gradle](https://docs.gradle.org/current/userguide/composite_builds.html).
+В существующем проекте объедини настройки репозиториев с уже объявленными блоками. Путь `../feature-flags` должен вести к клону SDK. Gradle подставит локальные модули по тем же Maven-координатам. У SDK остаются собственные `buildSrc` и version catalog. [Документация Gradle](https://docs.gradle.org/current/userguide/composite_builds.html)
 
 В `build.gradle.kts` модуля приложения добавь:
 
 ```kotlin
 dependencies {
-    implementation("local.featureflags:json")
+    implementation("io.github.avtobot22.featureflags:feature-flags-json:0.0.0-SNAPSHOT")
 }
 ```
 
-Модуль `json` транзитивно предоставляет `core`. Для HTTP добавь `implementation("local.featureflags:retrofit")`, для Android assets и дискового кэша - `implementation("local.featureflags:android")`. Если реализуешь свой codec, достаточно `core`.
+Модуль `feature-flags-json` транзитивно предоставляет `feature-flags-core`. Для HTTP добавь `feature-flags-retrofit`, для Android assets и дискового кэша - `feature-flags-android`.
 
 Исходная сборка использует JDK 21, Kotlin 2.4.21 и JVM target 17. Android-модуль рассчитан на API 21+ и собирается с SDK Platform 36 / Build Tools 36.0.0. Полная проверка репозитория собирает Android-модуль и требует Android SDK. Актуальные версии находятся в [version catalog](../gradle/libs.versions.toml).
 

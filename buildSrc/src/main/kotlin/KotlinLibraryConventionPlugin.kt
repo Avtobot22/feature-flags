@@ -25,6 +25,9 @@ class KotlinLibraryConventionPlugin : Plugin<Project> {
                 targetCompatibility = JavaVersion.VERSION_17
                 withSourcesJar()
             }
+            registerSdkPublication().configure {
+                from(components.getByName("java"))
+            }
             extensions.configure<KotlinJvmProjectExtension> {
                 jvmToolchain(BUILD_JDK_VERSION)
                 explicitApi()
